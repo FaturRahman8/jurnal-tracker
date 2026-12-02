@@ -240,7 +240,7 @@ export default function ArticleModal({
                 <option value="">+ Pilih dari akun Editor...</option>
                 {registeredEditors.map((ed) => (
                   <option key={ed.id} value={ed.name}>
-                    {ed.name} (@{ed.username})
+                    {ed.name} (@{ed.email})
                   </option>
                 ))}
               </select>
