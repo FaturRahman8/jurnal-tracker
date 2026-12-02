@@ -317,3 +317,9 @@ h1, h2, h3, p {
 .space-y-5 > :not([hidden]) ~ :not([hidden]) {
   margin-top: 1.25rem;
 }
+
+/* Jarak Vertikal Flex Column AdminPanel */
+.flex-col { flex-direction: column; }
+.gap-1\.5 { gap: 0.375rem; }
+.gap-4 { gap: 1rem; }
+.gap-5 { gap: 1.25rem; }
