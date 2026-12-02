@@ -273,3 +273,9 @@ h1, h2, h3, p {
 .text-indigo-900 { color: #312e81; }
 .border-indigo-200 { border-color: #c7d2fe; }
 .border-emerald-600 { border-color: #059669; }
+
+/* Tambahan Multi-Editor & Hak Akses */
+.p-3\.5 { padding: 0.875rem; }
+@media (min-width: 640px) {
+  .sm\:col-span-2 { grid-column: span 2 / span 2; }
+}
