@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, ArrowRight, AlertTriangle } from "lucide-react";
+import { X, ArrowRight, AlertTriangle, Plus } from "lucide-react";
 import {
   STAGES,
   SUBMISSION_STATUSES,
@@ -7,6 +7,7 @@ import {
   REVIEWER_STATUSES,
   createEmptyArticle,
   createEmptyRound,
+  getArticleEditors,
 } from "../constants/workflow";
 import {
   formatDateID,
@@ -28,14 +29,19 @@ export default function ArticleModal({
   const [form, setForm] = useState(() => {
     if (!article) {
       const initial = createEmptyArticle(journals[0]?.name || "");
-      if (isEditorRole) {
+      if (isEditorRole && currentUser?.name) {
+        initial.editors = [currentUser.name];
         initial.editorName = currentUser.name;
       }
       return initial;
     }
+
+    const existingEditors = getArticleEditors(article);
     return {
       ...createEmptyArticle(journals[0]?.name || ""),
       ...article,
+      editors: existingEditors,
+      editorName: existingEditors.join(", "),
       review: {
         activeRound: article.review?.activeRound || 1,
         rounds: {
@@ -47,10 +53,42 @@ export default function ArticleModal({
     };
   });
 
+  const [manualEditorInput, setManualEditorInput] = useState("");
+  const [editorWarning, setEditorWarning] = useState("");
   const [selectedRoundTab, setSelectedRoundTab] = useState(
     form.review?.activeRound || 1
   );
   const [saving, setSaving] = useState(false);
+
+  const registeredEditors = users.filter((u) => u.role === "editor");
+
+  const addEditorName = (rawName) => {
+    const clean = rawName.trim();
+    if (!clean) return;
+    setEditorWarning("");
+
+    const exists = form.editors.some(
+      (ed) => ed.toLowerCase() === clean.toLowerCase()
+    );
+    if (!exists) {
+      const updated = [...form.editors, clean];
+      setForm((prev) => ({
+        ...prev,
+        editors: updated,
+        editorName: updated.join(", "),
+      }));
+    }
+    setManualEditorInput("");
+  };
+
+  const removeEditorName = (nameToRemove) => {
+    const updated = form.editors.filter((ed) => ed !== nameToRemove);
+    setForm((prev) => ({
+      ...prev,
+      editors: updated,
+      editorName: updated.join(", "),
+    }));
+  };
 
   const updateSubmission = (field, value) => {
     setForm((prev) => ({
@@ -90,9 +128,18 @@ export default function ArticleModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (form.editors.length === 0) {
+      setEditorWarning("Minimal harus memilih atau mengisi 1 nama editor.");
+      return;
+    }
+
     setSaving(true);
     try {
-      await onSave(form, article?.id || null);
+      const payload = {
+        ...form,
+        editorName: form.editors.join(", "),
+      };
+      await onSave(payload, article?.id || null);
       onClose();
     } finally {
       setSaving(false);
@@ -111,7 +158,6 @@ export default function ArticleModal({
       : null;
 
   const stageIdx = STAGES.indexOf(form.stage);
-  const registeredEditors = users.filter((u) => u.role === "editor");
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
@@ -131,7 +177,8 @@ export default function ArticleModal({
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {/* ID & Jurnal */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 ID Artikel *
@@ -165,40 +212,83 @@ export default function ArticleModal({
                 ))}
               </select>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Nama Editor *
-              </label>
-              {isEditorRole && !article ? (
-                <input
-                  type="text"
-                  readOnly
-                  value={form.editorName}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-slate-100 text-slate-600"
-                />
-              ) : (
-                <>
-                  <input
-                    type="text"
-                    required
-                    list="registered-editors"
-                    placeholder="Pilih atau ketik nama editor"
-                    value={form.editorName}
-                    onChange={(e) =>
-                      setForm({ ...form, editorName: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                  />
-                  <datalist id="registered-editors">
-                    {registeredEditors.map((ed) => (
-                      <option key={ed.id} value={ed.name} />
-                    ))}
-                  </datalist>
-                </>
-              )}
-            </div>
           </div>
 
+          {/* Multi-Editor */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <label className="block text-xs font-semibold text-slate-700">
+              Editor Penanggung Jawab * (Bisa lebih dari 1)
+            </label>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select
+                value=""
+                onChange={(e) => addEditorName(e.target.value)}
+                className="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+              >
+                <option value="">+ Pilih dari akun Editor...</option>
+                {registeredEditors.map((ed) => (
+                  <option key={ed.id} value={ed.name}>
+                    {ed.name} (@{ed.username})
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex gap-1.5">
+                <input
+                  type="text"
+                  placeholder="Atau ketik nama editor..."
+                  value={manualEditorInput}
+                  onChange={(e) => setManualEditorInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      addEditorName(manualEditorInput);
+                    }
+                  }}
+                  className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => addEditorName(manualEditorInput)}
+                  className="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah
+                </button>
+              </div>
+            </div>
+
+            {form.editors.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {form.editors.map((edName) => (
+                  <span
+                    key={edName}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700"
+                  >
+                    <span>{edName}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeEditorName(edName)}
+                      title="Hapus editor ini"
+                      className="hover:text-red-600"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400">
+                Belum ada editor yang dipilih.
+              </p>
+            )}
+
+            {editorWarning && (
+              <p className="text-xs text-red-600 font-medium">{editorWarning}</p>
+            )}
+          </div>
+
+          {/* Pemilih Tahap */}
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-2">
               Tahap Saat Ini
@@ -221,10 +311,11 @@ export default function ArticleModal({
             </div>
           </div>
 
+          {/* DETAIL TAHAP SUBMISSION */}
           {form.stage === "Submission" && (
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
               <h3 className="text-sm font-bold text-slate-800">
-                Detail Tahap Submission
+                Detail Tahap Submission (Prelim)
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -315,6 +406,7 @@ export default function ArticleModal({
             </div>
           )}
 
+          {/* DETAIL TAHAP REVIEW (3 ROUND) */}
           {form.stage === "Review" && (
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -495,6 +587,7 @@ export default function ArticleModal({
             </div>
           )}
 
+          {/* TAHAP COPYEDITING, PRODUCTION, PUBLICATION */}
           {["Copyediting", "Production", "Publication"].includes(form.stage) && (
             <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
               <div>
