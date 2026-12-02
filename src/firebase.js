@@ -1,6 +1,8 @@
-import { initializeApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { initializeApp } from "firebase/app";
+import { getFirestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 
+// Pertahankan isi firebaseConfig proyek Anda yang sudah ada di file ini
 const firebaseConfig = {
   apiKey: "AIzaSyC9OTwMP-hv98LC6vGN-qf3yMzVmC0aoVs",
   authDomain: "jurnal-tracker-15bc7.firebaseapp.com",
@@ -11,4 +13,8 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+const secondaryApp = initializeApp(firebaseConfig, "SecondaryApp");
+
 export const db = getFirestore(app);
+export const auth = getAuth(app);
+export const secondaryAuth = getAuth(secondaryApp);
