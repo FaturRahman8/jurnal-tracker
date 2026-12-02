@@ -41,6 +41,7 @@ export const createEmptyRound = () => ({
 export const createEmptyArticle = (defaultJournal = "") => ({
   articleId: "",
   journal: defaultJournal,
+  editors: [],
   editorName: "",
   stage: "Submission",
   submission: {
@@ -57,3 +58,24 @@ export const createEmptyArticle = (defaultJournal = "") => ({
     },
   },
 });
+
+export function getArticleEditors(article) {
+  if (Array.isArray(article?.editors) && article.editors.length > 0) {
+    return article.editors;
+  }
+  if (article?.editorName && article.editorName.trim()) {
+    return article.editorName
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+export function canUserEditArticle(article, user) {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  const editors = getArticleEditors(article);
+  const currentName = user.name?.trim().toLowerCase();
+  return editors.some((ed) => ed.trim().toLowerCase() === currentName);
+}
