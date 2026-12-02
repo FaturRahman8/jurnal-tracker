@@ -2,6 +2,10 @@ import { useMemo, useState } from "react";
 import { ShieldCheck, UserCheck } from "lucide-react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { useFirestoreData } from "./hooks/useFirestoreData";
+import {
+  canUserEditArticle,
+  getArticleEditors,
+} from "./constants/workflow";
 import Login from "./components/Login";
 import Navbar from "./components/Navbar";
 import StatsCards from "./components/StatsCards";
@@ -40,20 +44,20 @@ function AuthenticatedApp({ user, logout }) {
 
   const scopedArticles = useMemo(() => {
     if (isAdmin || editorScope === "all") return articles;
-    return articles.filter(
-      (art) =>
-        art.editorName?.trim().toLowerCase() ===
-        user.name?.trim().toLowerCase()
+    const myName = user.name?.trim().toLowerCase();
+    return articles.filter((art) =>
+      getArticleEditors(art).some((ed) => ed.trim().toLowerCase() === myName)
     );
   }, [articles, isAdmin, editorScope, user.name]);
 
   const filteredArticles = useMemo(() => {
     return scopedArticles.filter((art) => {
       const q = filters.search.trim().toLowerCase();
+      const editors = getArticleEditors(art);
       const matchSearch =
         !q ||
         art.articleId?.toLowerCase().includes(q) ||
-        art.editorName?.toLowerCase().includes(q);
+        editors.some((ed) => ed.toLowerCase().includes(q));
 
       const matchJournal = !filters.journal || art.journal === filters.journal;
       const matchStage = !filters.stage || art.stage === filters.stage;
@@ -71,7 +75,14 @@ function AuthenticatedApp({ user, logout }) {
     });
   }, [scopedArticles, filters]);
 
+  const handleOpenEdit = (art) => {
+    if (!canUserEditArticle(art, user)) return;
+    setEditingArticle(art);
+    setModalOpen(true);
+  };
+
   const handleQuickAdvance = async (article, nextStage) => {
+    if (!canUserEditArticle(article, user)) return;
     await saveArticle({ ...article, stage: nextStage }, article.id);
   };
 
@@ -105,14 +116,11 @@ function AuthenticatedApp({ user, logout }) {
           />
         ) : (
           <>
-            {/* Banner Identitas Tampilan Berdasarkan Peran */}
             {isAdmin ? (
               <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center gap-3 text-indigo-900">
                 <ShieldCheck className="w-5 h-5 text-indigo-600" />
                 <div>
-                  <h2 className="text-sm font-bold">
-                    Panel Pengawasan Admin
-                  </h2>
+                  <h2 className="text-sm font-bold">Panel Pengawasan Admin</h2>
                   <p className="text-xs text-indigo-700">
                     Menampilkan seluruh artikel dari semua jurnal dan anggota tim.
                   </p>
@@ -128,8 +136,8 @@ function AuthenticatedApp({ user, logout }) {
                     </h2>
                     <p className="text-xs text-emerald-700">
                       {editorScope === "mine"
-                        ? "Sedang menampilkan artikel yang Anda tangani."
-                        : "Sedang menampilkan seluruh artikel tim."}
+                        ? "Menampilkan artikel di mana Anda terdaftar sebagai Editor."
+                        : "Menampilkan seluruh artikel tim (artikel editor lain bersifat hanya lihat)."}
                     </p>
                   </div>
                 </div>
@@ -181,11 +189,8 @@ function AuthenticatedApp({ user, logout }) {
 
             <ArticleTable
               articles={filteredArticles}
-              isAdmin={isAdmin}
-              onEdit={(art) => {
-                setEditingArticle(art);
-                setModalOpen(true);
-              }}
+              currentUser={user}
+              onEdit={handleOpenEdit}
               onDelete={(id) => {
                 if (confirm("Hapus artikel ini secara permanen?")) {
                   deleteArticle(id);
