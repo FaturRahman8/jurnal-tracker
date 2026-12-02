@@ -79,7 +79,7 @@ export default function AdminPanel({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       {/* Panel Kiri: Manajemen Daftar Jurnal */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-slate-800">
             <BookOpen className="w-5 h-5 text-indigo-600" />
@@ -184,7 +184,7 @@ export default function AdminPanel({
       </div>
 
       {/* Panel Kanan: Manajemen Akun Tim */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 flex flex-col gap-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-slate-800">
             <Users className="w-5 h-5 text-indigo-600" />
@@ -198,10 +198,10 @@ export default function AdminPanel({
         <form
           onSubmit={handleCreateEditor}
           autoComplete="off"
-          className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4"
+          className="p-5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col gap-4"
         >
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+          <div className="flex flex-col gap-1.5">
+            <label className="block text-xs font-semibold text-slate-600">
               Nama Lengkap Editor
             </label>
             <input
@@ -217,8 +217,8 @@ export default function AdminPanel({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <div className="flex flex-col gap-1.5">
+              <label className="block text-xs font-semibold text-slate-600">
                 Email Login
               </label>
               <input
@@ -233,8 +233,8 @@ export default function AdminPanel({
               />
             </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+            <div className="flex flex-col gap-1.5">
+              <label className="block text-xs font-semibold text-slate-600">
                 Password Awal
               </label>
               <div className="relative">
@@ -295,7 +295,7 @@ export default function AdminPanel({
               key={u.id}
               className="p-4 flex items-center justify-between gap-3 text-sm hover:bg-slate-50 transition"
             >
-              <div>
+              <div className="flex flex-col gap-1">
                 <div className="font-semibold text-slate-800 flex items-center gap-2">
                   <span>{u.name}</span>
                   <span
@@ -308,7 +308,7 @@ export default function AdminPanel({
                     {u.role === "admin" ? "Admin" : "Editor"}
                   </span>
                 </div>
-                <div className="text-xs text-slate-500 mt-1 break-all">
+                <div className="text-xs text-slate-500 break-all">
                   {u.email}
                 </div>
               </div>
