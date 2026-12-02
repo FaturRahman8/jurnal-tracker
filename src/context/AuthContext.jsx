@@ -1,80 +1,93 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { collection, getDocs, addDoc, query, where } from "firebase/firestore";
-import { db } from "../firebase";
-import { hashPassword } from "../utils/authHelper";
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { auth, db } from "../firebase";
 
 const AuthContext = createContext(null);
-const SESSION_KEY = "journal_tracker_session";
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem(SESSION_KEY);
-    return saved ? JSON.parse(saved) : null;
-  });
-  const [initializing, setInitializing] = useState(true);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    async function seedDefaultAdmin() {
-      try {
-        const q = query(collection(db, "users"), where("role", "==", "admin"));
-        const snap = await getDocs(q);
-        if (snap.empty) {
-          const passwordHash = await hashPassword("admin123");
-          await addDoc(collection(db, "users"), {
-            username: "admin",
-            name: "Admin Pemilik",
-            role: "admin",
-            passwordHash,
-            isDefault: true,
-            createdAt: new Date().toISOString(),
-          });
-        }
-      } catch (err) {
-        console.error("Gagal inisialisasi admin default:", err);
-      } finally {
-        setInitializing(false);
+    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser) {
+        setUser(null);
+        setAuthLoading(false);
+        return;
       }
-    }
-    seedDefaultAdmin();
+
+      try {
+        const userRef = doc(db, "users", firebaseUser.uid);
+        const userSnap = await getDoc(userRef);
+
+        if (userSnap.exists()) {
+          setUser({
+            uid: firebaseUser.uid,
+            email: firebaseUser.email,
+            ...userSnap.data(),
+          });
+        } else {
+          await signOut(auth);
+          setUser(null);
+        }
+      } catch {
+        setUser(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    });
+
+    return () => unsubscribe();
   }, []);
 
-  const login = async (username, password) => {
-    const cleanUser = username.trim().toLowerCase();
-    const q = query(collection(db, "users"), where("username", "==", cleanUser));
-    const snap = await getDocs(q);
+  const login = async (email, password) => {
+    const credential = await signInWithEmailAndPassword(
+      auth,
+      email.trim(),
+      password
+    );
+    const userRef = doc(db, "users", credential.user.uid);
+    const userSnap = await getDoc(userRef);
 
-    if (snap.empty) {
-      throw new Error("Username tidak ditemukan.");
+    if (!userSnap.exists()) {
+      await signOut(auth);
+      throw new Error("PROFILE_NOT_FOUND");
     }
 
-    const userDoc = snap.docs[0];
-    const userData = userDoc.data();
-    const inputHash = await hashPassword(password);
-
-    if (userData.passwordHash !== inputHash) {
-      throw new Error("Password salah.");
-    }
-
-    const sessionUser = {
-      id: userDoc.id,
-      username: userData.username,
-      name: userData.name,
-      role: userData.role,
+    const profile = {
+      uid: credential.user.uid,
+      email: credential.user.email,
+      ...userSnap.data(),
     };
-    setUser(sessionUser);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionUser));
+    setUser(profile);
+    return profile;
   };
 
-  const logout = () => {
+  const logout = async () => {
+    await signOut(auth);
     setUser(null);
-    localStorage.removeItem(SESSION_KEY);
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center text-sm text-slate-500">
+        Memeriksa sesi autentikasi...
+      </div>
+    );
+  }
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, initializing }}>
+    <AuthContext.Provider value={{ user, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export const useAuth = () => useContext(AuthContext);
+export function useAuth() {
+  return useContext(AuthContext);
+}
