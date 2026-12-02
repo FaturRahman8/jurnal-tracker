@@ -1,4 +1,5 @@
 import { Users } from "lucide-react";
+import { getArticleEditors } from "../constants/workflow";
 import { evaluateArticleAlert } from "../utils/dateHelper";
 
 export default function EditorSummary({
@@ -11,12 +12,14 @@ export default function EditorSummary({
     users.filter((u) => u.role === "editor").map((u) => u.name)
   );
   articles.forEach((art) => {
-    if (art.editorName) editorNames.add(art.editorName);
+    getArticleEditors(art).forEach((name) => editorNames.add(name));
   });
 
   const summaryList = Array.from(editorNames).map((name) => {
-    const owned = articles.filter(
-      (a) => a.editorName?.trim().toLowerCase() === name.trim().toLowerCase()
+    const owned = articles.filter((a) =>
+      getArticleEditors(a).some(
+        (ed) => ed.trim().toLowerCase() === name.trim().toLowerCase()
+      )
     );
     let active = 0;
     let published = 0;
