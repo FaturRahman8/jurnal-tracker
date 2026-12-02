@@ -1,57 +1,44 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   collection,
-  onSnapshot,
   addDoc,
   updateDoc,
   deleteDoc,
   doc,
+  setDoc,
+  onSnapshot,
   query,
   orderBy,
+  serverTimestamp,
 } from "firebase/firestore";
-import { db } from "../firebase";
-import { DEFAULT_JOURNALS } from "../constants/workflow";
-import { hashPassword } from "../utils/authHelper";
+import { createUserWithEmailAndPassword, signOut } from "firebase/auth";
+import { db, secondaryAuth } from "../firebase";
 
-export function useFirestoreData(isAuthenticated) {
+export function useFirestoreData(enabled = true) {
   const [articles, setArticles] = useState([]);
   const [journals, setJournals] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const seededJournalsRef = useRef(false);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!enabled) return;
+
+    const qArticles = query(
+      collection(db, "articles"),
+      orderBy("createdAt", "desc")
+    );
+    const unsubArticles = onSnapshot(qArticles, (snap) => {
+      setArticles(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       setLoading(false);
-      return;
-    }
+    });
 
-    const unsubArticles = onSnapshot(
-      query(collection(db, "articles"), orderBy("updatedAt", "desc")),
-      (snap) => {
-        setArticles(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        setLoading(false);
-      }
-    );
+    const qJournals = query(collection(db, "journals"), orderBy("name", "asc"));
+    const unsubJournals = onSnapshot(qJournals, (snap) => {
+      setJournals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    });
 
-    const unsubJournals = onSnapshot(
-      query(collection(db, "journals"), orderBy("name", "asc")),
-      async (snap) => {
-        if (snap.empty && !seededJournalsRef.current) {
-          seededJournalsRef.current = true;
-          for (const name of DEFAULT_JOURNALS) {
-            await addDoc(collection(db, "journals"), {
-              name,
-              createdAt: new Date().toISOString(),
-            });
-          }
-        } else {
-          setJournals(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        }
-      }
-    );
-
-    const unsubUsers = onSnapshot(collection(db, "users"), (snap) => {
+    const qUsers = query(collection(db, "users"), orderBy("name", "asc"));
+    const unsubUsers = onSnapshot(qUsers, (snap) => {
       setUsers(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
     });
 
@@ -60,20 +47,28 @@ export function useFirestoreData(isAuthenticated) {
       unsubJournals();
       unsubUsers();
     };
-  }, [isAuthenticated]);
+  }, [enabled]);
 
-  // CRUD Artikel
   const saveArticle = async (articleData, existingId = null) => {
+    const normalizedEditors = Array.isArray(articleData.editors)
+      ? articleData.editors
+      : articleData.editorName
+      ? [articleData.editorName]
+      : [];
+
     const payload = {
       ...articleData,
-      updatedAt: new Date().toISOString(),
+      editors: normalizedEditors,
+      editorName: normalizedEditors.join(", "),
+      updatedAt: serverTimestamp(),
     };
+
     if (existingId) {
       await updateDoc(doc(db, "articles", existingId), payload);
     } else {
       await addDoc(collection(db, "articles"), {
         ...payload,
-        createdAt: new Date().toISOString(),
+        createdAt: serverTimestamp(),
       });
     }
   };
@@ -82,44 +77,47 @@ export function useFirestoreData(isAuthenticated) {
     await deleteDoc(doc(db, "articles", id));
   };
 
-  // CRUD Jurnal Dinamis
   const addJournal = async (name) => {
-    const clean = name.trim().toUpperCase();
-    if (!clean) return;
+    const cleanName = name.trim();
+    if (!cleanName) return;
     await addDoc(collection(db, "journals"), {
-      name: clean,
-      createdAt: new Date().toISOString(),
+      name: cleanName,
+      createdAt: serverTimestamp(),
     });
   };
 
-  const updateJournal = async (id, newName) => {
-    const clean = newName.trim().toUpperCase();
-    if (!clean) return;
-    await updateDoc(doc(db, "journals", id), { name: clean });
+  const updateJournal = async (id, name) => {
+    const cleanName = name.trim();
+    if (!cleanName) return;
+    await updateDoc(doc(db, "journals", id), { name: cleanName });
   };
 
   const deleteJournal = async (id) => {
     await deleteDoc(doc(db, "journals", id));
   };
 
-  // CRUD Akun Editor
-  const addEditor = async ({ username, name, password }) => {
-    const cleanUser = username.trim().toLowerCase();
-    if (users.some((u) => u.username === cleanUser)) {
-      throw new Error("Username sudah digunakan.");
-    }
-    const passwordHash = await hashPassword(password);
-    await addDoc(collection(db, "users"), {
-      username: cleanUser,
-      name: name.trim(),
+  const addEditor = async ({ name, email, password }) => {
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    const cred = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      cleanEmail,
+      password
+    );
+    const newUid = cred.user.uid;
+    await signOut(secondaryAuth);
+
+    await setDoc(doc(db, "users", newUid), {
+      name: cleanName,
+      email: cleanEmail,
       role: "editor",
-      passwordHash,
-      createdAt: new Date().toISOString(),
+      createdAt: serverTimestamp(),
     });
   };
 
-  const deleteEditor = async (id) => {
-    await deleteDoc(doc(db, "users", id));
+  const deleteEditor = async (uid) => {
+    await deleteDoc(doc(db, "users", uid));
   };
 
   return {
