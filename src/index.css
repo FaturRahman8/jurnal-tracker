@@ -296,3 +296,24 @@ h1, h2, h3, p {
 .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
 .overflow-hidden { overflow: hidden; }
 .break-all { word-break: break-all; }
+
+/* Perbaikan Box-Sizing & Padding Kartu AdminPanel */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+.p-4 { padding: 1rem; }
+.p-5 { padding: 1.25rem; }
+.p-6 { padding: 1.5rem; }
+.pr-10 { padding-right: 2.5rem; }
+.mb-1\.5 { margin-bottom: 0.375rem; }
+.mt-1 { margin-top: 0.25rem; }
+.right-3 { right: 0.75rem; }
+
+.space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+}
+
+.space-y-5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.25rem;
+}
