@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BookMarked, Check, Edit2, Plus, Trash2, UserPlus, Users, X } from "lucide-react";
+import { Plus, Trash2, Edit3, Check, X, BookOpen, Users } from "lucide-react";
 
 export default function AdminPanel({
   journals,
@@ -14,192 +14,254 @@ export default function AdminPanel({
   const [editingJournalId, setEditingJournalId] = useState(null);
   const [editingJournalName, setEditingJournalName] = useState("");
 
-  const [editorForm, setEditorForm] = useState({
-    name: "",
-    username: "",
-    password: "",
-  });
-  const [editorError, setEditorError] = useState("");
+  const [editorName, setEditorName] = useState("");
+  const [editorEmail, setEditorEmail] = useState("");
+  const [editorPassword, setEditorPassword] = useState("");
+  const [editorMsg, setEditorMsg] = useState({ type: "", text: "" });
+  const [creatingEditor, setCreatingEditor] = useState(false);
 
-  const handleAddJournal = async (e) => {
+  const handleCreateJournal = async (e) => {
     e.preventDefault();
     if (!newJournal.trim()) return;
     await onAddJournal(newJournal);
     setNewJournal("");
   };
 
-  const handleSaveEditJournal = async (id) => {
-    if (!editingJournalName.trim()) return;
-    await onUpdateJournal(id, editingJournalName);
-    setEditingJournalId(null);
-  };
-
-  const handleAddEditor = async (e) => {
+  const handleCreateEditor = async (e) => {
     e.preventDefault();
-    setEditorError("");
+    setEditorMsg({ type: "", text: "" });
+
+    if (editorPassword.length < 6) {
+      setEditorMsg({
+        type: "error",
+        text: "Password minimal harus terdiri dari 6 karakter.",
+      });
+      return;
+    }
+
+    setCreatingEditor(true);
     try {
-      await onAddEditor(editorForm);
-      setEditorForm({ name: "", username: "", password: "" });
+      await onAddEditor({
+        name: editorName,
+        email: editorEmail,
+        password: editorPassword,
+      });
+      setEditorName("");
+      setEditorEmail("");
+      setEditorPassword("");
+      setEditorMsg({
+        type: "success",
+        text: "Akun Editor berhasil dibuat dan siap digunakan login.",
+      });
     } catch (err) {
-      setEditorError(err.message);
+      const code = err?.code || "";
+      const text = code.includes("auth/email-already-in-use")
+        ? "Email tersebut sudah terdaftar pada akun lain."
+        : "Gagal membuat akun Editor. Periksa format email dan koneksi Anda.";
+      setEditorMsg({ type: "error", text });
+    } finally {
+      setCreatingEditor(false);
     }
   };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      {/* MANAJEMEN JURNAL DINAMIS */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+      {/* Manajemen Daftar Jurnal */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div className="flex items-center gap-2 text-slate-800">
-          <BookMarked className="w-5 h-5 text-indigo-600" />
-          <h2 className="text-base font-bold">Manajemen Daftar Jurnal</h2>
+          <BookOpen className="w-5 h-5 text-indigo-600" />
+          <h2 className="text-base font-bold">Kelola Daftar Jurnal</h2>
         </div>
 
-        <form onSubmit={handleAddJournal} className="flex gap-2">
+        <form onSubmit={handleCreateJournal} className="flex gap-2">
           <input
             type="text"
+            required
+            placeholder="Nama jurnal baru, misal: JESSI"
             value={newJournal}
             onChange={(e) => setNewJournal(e.target.value)}
-            placeholder="Nama jurnal baru (misal: JTI)"
-            className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500"
+            className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg"
           />
           <button
             type="submit"
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg flex items-center gap-1"
+            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center gap-1"
           >
             <Plus className="w-4 h-4" /> Tambah
           </button>
         </form>
 
-        <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
-          {journals.map((j) => (
-            <li
-              key={j.id}
-              className="px-3 py-2.5 flex items-center justify-between gap-2 text-sm"
-            >
-              {editingJournalId === j.id ? (
-                <div className="flex-1 flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={editingJournalName}
-                    onChange={(e) => setEditingJournalName(e.target.value)}
-                    className="flex-1 px-2 py-1 border border-indigo-400 rounded text-sm"
-                  />
-                  <button
-                    onClick={() => handleSaveEditJournal(j.id)}
-                    className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
-                  >
-                    <Check className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setEditingJournalId(null)}
-                    className="p-1 text-slate-500 hover:bg-slate-100 rounded"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <span className="font-semibold text-slate-700">{j.name}</span>
-                  <div className="flex items-center gap-1">
+        <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+          {journals.length === 0 ? (
+            <p className="p-4 text-xs text-slate-400 text-center">
+              Belum ada jurnal terdaftar.
+            </p>
+          ) : (
+            journals.map((j) => (
+              <div
+                key={j.id}
+                className="p-3 flex items-center justify-between gap-2 text-sm"
+              >
+                {editingJournalId === j.id ? (
+                  <div className="flex-1 flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={editingJournalName}
+                      onChange={(e) => setEditingJournalName(e.target.value)}
+                      className="flex-1 px-2.5 py-1 text-sm border border-slate-300 rounded"
+                    />
                     <button
-                      onClick={() => {
-                        setEditingJournalId(j.id);
-                        setEditingJournalName(j.name);
+                      type="button"
+                      onClick={async () => {
+                        await onUpdateJournal(j.id, editingJournalName);
+                        setEditingJournalId(null);
                       }}
-                      className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded"
+                      className="p-1 text-emerald-600 hover:bg-emerald-50 rounded"
                     >
-                      <Edit2 className="w-4 h-4" />
+                      <Check className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => {
-                        if (confirm(`Hapus jurnal ${j.name}?`)) onDeleteJournal(j.id);
-                      }}
-                      className="p-1.5 text-red-600 hover:bg-red-50 rounded"
+                      type="button"
+                      onClick={() => setEditingJournalId(null)}
+                      className="p-1 text-slate-500 hover:bg-slate-100 rounded"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <X className="w-4 h-4" />
                     </button>
                   </div>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
+                ) : (
+                  <>
+                    <span className="font-medium text-slate-700">{j.name}</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingJournalId(j.id);
+                          setEditingJournalName(j.name);
+                        }}
+                        className="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded"
+                        title="Ubah Nama Jurnal"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm(`Hapus jurnal "${j.name}"?`)) {
+                            onDeleteJournal(j.id);
+                          }
+                        }}
+                        className="p-1.5 text-red-600 hover:bg-red-50 rounded"
+                        title="Hapus Jurnal"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            ))
+          )}
+        </div>
       </div>
 
-      {/* MANAJEMEN AKUN EDITOR */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+      {/* Manajemen Akun Tim */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div className="flex items-center gap-2 text-slate-800">
           <Users className="w-5 h-5 text-indigo-600" />
-          <h2 className="text-base font-bold">Manajemen Akun Editor</h2>
+          <h2 className="text-base font-bold">Kelola Akun Tim</h2>
         </div>
 
-        {editorError && (
-          <div className="p-2.5 rounded-lg bg-red-50 text-red-700 text-xs">
-            {editorError}
+        <form onSubmit={handleCreateEditor} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input
+              type="text"
+              required
+              placeholder="Nama Lengkap"
+              value={editorName}
+              onChange={(e) => setEditorName(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="email"
+              required
+              placeholder="Email Editor"
+              value={editorEmail}
+              onChange={(e) => setEditorEmail(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+            <input
+              type="password"
+              required
+              minLength={6}
+              placeholder="Password min. 6 karakter"
+              value={editorPassword}
+              onChange={(e) => setEditorPassword(e.target.value)}
+              className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
           </div>
-        )}
 
-        <form onSubmit={handleAddEditor} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <input
-            type="text"
-            required
-            placeholder="Nama Lengkap"
-            value={editorForm.name}
-            onChange={(e) => setEditorForm({ ...editorForm, name: e.target.value })}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-          />
-          <input
-            type="text"
-            required
-            placeholder="Username"
-            value={editorForm.username}
-            onChange={(e) => setEditorForm({ ...editorForm, username: e.target.value })}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-          />
-          <input
-            type="password"
-            required
-            placeholder="Password"
-            value={editorForm.password}
-            onChange={(e) => setEditorForm({ ...editorForm, password: e.target.value })}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-lg"
-          />
+          {editorMsg.text && (
+            <p
+              className={`text-xs font-medium ${
+                editorMsg.type === "error" ? "text-red-600" : "text-emerald-600"
+              }`}
+            >
+              {editorMsg.text}
+            </p>
+          )}
+
           <button
             type="submit"
-            className="sm:col-span-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg flex items-center justify-center gap-1.5"
+            disabled={creatingEditor}
+            className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center gap-1 disabled:opacity-50"
           >
-            <UserPlus className="w-4 h-4" /> Tambah Akun Editor
+            <Plus className="w-4 h-4" />
+            <span>{creatingEditor ? "Mendaftarkan..." : "Tambah Editor"}</span>
           </button>
         </form>
 
-        <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
+        <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg">
           {users.map((u) => (
-            <li
+            <div
               key={u.id}
-              className="px-3 py-2.5 flex items-center justify-between text-sm"
+              className="p-3 flex items-center justify-between gap-2 text-sm"
             >
               <div>
-                <div className="font-semibold text-slate-800">{u.name}</div>
-                <div className="text-xs text-slate-500">
-                  @{u.username} •{" "}
-                  <span className="uppercase font-medium text-indigo-600">
+                <div className="font-semibold text-slate-800 flex items-center gap-2">
+                  <span>{u.name}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                      u.role === "admin"
+                        ? "bg-indigo-100 text-indigo-700"
+                        : "bg-emerald-100 text-emerald-700"
+                    }`}
+                  >
                     {u.role}
                   </span>
                 </div>
+                <div className="text-xs text-slate-500">{u.email}</div>
               </div>
+
               {u.role !== "admin" && (
                 <button
+                  type="button"
                   onClick={() => {
-                    if (confirm(`Hapus akun editor ${u.name}?`)) onDeleteEditor(u.id);
+                    if (
+                      confirm(
+                        `Nonaktifkan dan hapus akses Editor "${u.name}" dari sistem?`
+                      )
+                    ) {
+                      onDeleteEditor(u.id);
+                    }
                   }}
                   className="p-1.5 text-red-600 hover:bg-red-50 rounded"
+                  title="Hapus Akses Editor"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       </div>
     </div>
   );
