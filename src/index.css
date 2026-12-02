@@ -266,3 +266,10 @@ h1, h2, h3, p {
   .lg\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* Tambahan Tema Peran Admin & Editor */
+.bg-slate-200 { background-color: #e2e8f0; }
+.bg-emerald-500 { background-color: #10b981; }
+.text-indigo-900 { color: #312e81; }
+.border-indigo-200 { border-color: #c7d2fe; }
+.border-emerald-600 { border-color: #059669; }
