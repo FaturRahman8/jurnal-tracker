@@ -15,9 +15,24 @@ import {
   getReviewRevisionSchedule,
 } from "../utils/dateHelper";
 
-export default function ArticleModal({ article, journals, onClose, onSave }) {
+export default function ArticleModal({
+  article,
+  journals,
+  users = [],
+  currentUser,
+  onClose,
+  onSave,
+}) {
+  const isEditorRole = currentUser?.role === "editor";
+
   const [form, setForm] = useState(() => {
-    if (!article) return createEmptyArticle(journals[0]?.name || "");
+    if (!article) {
+      const initial = createEmptyArticle(journals[0]?.name || "");
+      if (isEditorRole) {
+        initial.editorName = currentUser.name;
+      }
+      return initial;
+    }
     return {
       ...createEmptyArticle(journals[0]?.name || ""),
       ...article,
@@ -96,21 +111,26 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
       : null;
 
   const stageIdx = STAGES.indexOf(form.stage);
+  const registeredEditors = users.filter((u) => u.role === "editor");
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-800">
-            {article ? `Edit Artikel: ${article.articleId}` : "Tambah Artikel Baru"}
+            {article
+              ? `Edit Artikel: ${article.articleId}`
+              : "Tambah Artikel Baru"}
           </h2>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-slate-100">
+          <button
+            onClick={onClose}
+            className="p-1 rounded-lg hover:bg-slate-100"
+          >
             <X className="w-5 h-5 text-slate-500" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5">
-          {/* Identitas Utama */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
@@ -121,7 +141,9 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                 required
                 placeholder="001/VOICE"
                 value={form.articleId}
-                onChange={(e) => setForm({ ...form, articleId: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, articleId: e.target.value })
+                }
                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
               />
             </div>
@@ -147,18 +169,36 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
               <label className="block text-xs font-semibold text-slate-600 mb-1">
                 Nama Editor *
               </label>
-              <input
-                type="text"
-                required
-                placeholder="Nama Editor"
-                value={form.editorName}
-                onChange={(e) => setForm({ ...form, editorName: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
+              {isEditorRole && !article ? (
+                <input
+                  type="text"
+                  readOnly
+                  value={form.editorName}
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-slate-100 text-slate-600"
+                />
+              ) : (
+                <>
+                  <input
+                    type="text"
+                    required
+                    list="registered-editors"
+                    placeholder="Pilih atau ketik nama editor"
+                    value={form.editorName}
+                    onChange={(e) =>
+                      setForm({ ...form, editorName: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                  <datalist id="registered-editors">
+                    {registeredEditors.map((ed) => (
+                      <option key={ed.id} value={ed.name} />
+                    ))}
+                  </datalist>
+                </>
+              )}
             </div>
           </div>
 
-          {/* Pemilih Tahap */}
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-2">
               Tahap Saat Ini
@@ -181,11 +221,10 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
             </div>
           </div>
 
-          {/* DETAIL TAHAP SUBMISSION */}
           {form.stage === "Submission" && (
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
               <h3 className="text-sm font-bold text-slate-800">
-                Detail Tahap Submission (Prelim)
+                Detail Tahap Submission
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -195,13 +234,15 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                   <input
                     type="date"
                     value={form.submission.tanggalMasuk}
-                    onChange={(e) => updateSubmission("tanggalMasuk", e.target.value)}
+                    onChange={(e) =>
+                      updateSubmission("tanggalMasuk", e.target.value)
+                    }
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Tgl Selesai Prelim (Kirim Revisi)
+                    Tgl Selesai Preliminary
                   </label>
                   <input
                     type="date"
@@ -236,14 +277,15 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                   onClick={() => setForm({ ...form, stage: "Review" })}
                   className="text-xs font-semibold text-indigo-600 hover:underline flex items-center gap-1"
                 >
-                  Pindahkan langsung ke Tahap Review <ArrowRight className="w-3.5 h-3.5" />
+                  Pindahkan langsung ke Tahap Review{" "}
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
 
               {prelimSched && (
                 <div className="p-3 rounded-lg bg-white border border-slate-200 text-xs space-y-1">
                   <div className="flex items-center justify-between font-semibold">
-                    <span>Jadwal Pengingat Revisi Prelim</span>
+                    <span>Jadwal Pengingat Revisi Preliminary</span>
                     <span
                       className={
                         prelimSched.severity === "escalation"
@@ -258,16 +300,21 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 pt-1 text-slate-600">
-                    <div>Batas Awal (+7h): <b>{formatDateID(prelimSched.batasAwal)}</b></div>
-                    <div>Pengingat 1 (+3h): <b>{formatDateID(prelimSched.pengingat1)}</b></div>
-                    <div>Pengingat 2 (+1h): <b>{formatDateID(prelimSched.pengingat2)}</b></div>
+                    <div>
+                      Batas Awal: <b>{formatDateID(prelimSched.batasAwal)}</b>
+                    </div>
+                    <div>
+                      Pengingat 1: <b>{formatDateID(prelimSched.pengingat1)}</b>
+                    </div>
+                    <div>
+                      Pengingat 2: <b>{formatDateID(prelimSched.pengingat2)}</b>
+                    </div>
                   </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* DETAIL TAHAP REVIEW (3 ROUND) */}
           {form.stage === "Review" && (
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -307,7 +354,11 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                     type="date"
                     value={currentRound.tanggalMasukRound}
                     onChange={(e) =>
-                      updateRound(selectedRoundTab, "tanggalMasukRound", e.target.value)
+                      updateRound(
+                        selectedRoundTab,
+                        "tanggalMasukRound",
+                        e.target.value
+                      )
                     }
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                   />
@@ -320,7 +371,11 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                     type="date"
                     value={currentRound.tanggalKirimAuthor}
                     onChange={(e) =>
-                      updateRound(selectedRoundTab, "tanggalKirimAuthor", e.target.value)
+                      updateRound(
+                        selectedRoundTab,
+                        "tanggalKirimAuthor",
+                        e.target.value
+                      )
                     }
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                   />
@@ -345,7 +400,6 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                 </div>
               </div>
 
-              {/* 2 Reviewer per Round */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {["reviewer1", "reviewer2"].map((key, idx) => {
                   const status = currentRound[key]?.status || "Belum Respon";
@@ -371,7 +425,9 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                               : "text-slate-500"
                           }`}
                         >
-                          {dl.deadline ? `${formatDateID(dl.deadline)} (${dl.label})` : dl.label}
+                          {dl.deadline
+                            ? `${formatDateID(dl.deadline)} (${dl.label})`
+                            : dl.label}
                         </span>
                       </div>
                       <select
@@ -398,7 +454,8 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                   onClick={() => setForm({ ...form, stage: "Copyediting" })}
                   className="text-xs font-semibold text-indigo-600 hover:underline flex items-center gap-1"
                 >
-                  Pindahkan langsung ke Tahap Copyediting <ArrowRight className="w-3.5 h-3.5" />
+                  Pindahkan langsung ke Tahap Copyediting{" "}
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
 
@@ -420,17 +477,24 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                     </span>
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-slate-600">
-                    <div>Batas Awal (+14h): <b>{formatDateID(reviewSched.batasAwal)}</b></div>
-                    <div>Pengingat 1 (+7h): <b>{formatDateID(reviewSched.pengingat1)}</b></div>
-                    <div>Pengingat 2 (+3h): <b>{formatDateID(reviewSched.pengingat2)}</b></div>
-                    <div>Pengingat 3 (+1h): <b>{formatDateID(reviewSched.pengingat3)}</b></div>
+                    <div>
+                      Batas Awal: <b>{formatDateID(reviewSched.batasAwal)}</b>
+                    </div>
+                    <div>
+                      Pengingat 1: <b>{formatDateID(reviewSched.pengingat1)}</b>
+                    </div>
+                    <div>
+                      Pengingat 2: <b>{formatDateID(reviewSched.pengingat2)}</b>
+                    </div>
+                    <div>
+                      Pengingat 3: <b>{formatDateID(reviewSched.pengingat3)}</b>
+                    </div>
                   </div>
                 </div>
               )}
             </div>
           )}
 
-          {/* TAHAP COPYEDITING, PRODUCTION, PUBLICATION */}
           {["Copyediting", "Production", "Publication"].includes(form.stage) && (
             <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -438,13 +502,15 @@ export default function ArticleModal({ article, journals, onClose, onSave }) {
                   Artikel berada di tahap {form.stage}
                 </h3>
                 <p className="text-xs text-emerald-700">
-                  Tidak ada field tambahan pada tahap ini.
+                  Tidak ada kolom tambahan pada tahap ini.
                 </p>
               </div>
               {stageIdx < STAGES.length - 1 && (
                 <button
                   type="button"
-                  onClick={() => setForm({ ...form, stage: STAGES[stageIdx + 1] })}
+                  onClick={() =>
+                    setForm({ ...form, stage: STAGES[stageIdx + 1] })
+                  }
                   className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1"
                 >
                   Lanjut ke {STAGES[stageIdx + 1]}
