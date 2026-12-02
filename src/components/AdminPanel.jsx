@@ -79,7 +79,7 @@ export default function AdminPanel({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
       {/* Panel Kiri: Manajemen Daftar Jurnal */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-slate-800">
             <BookOpen className="w-5 h-5 text-indigo-600" />
@@ -90,14 +90,14 @@ export default function AdminPanel({
           </span>
         </div>
 
-        <form onSubmit={handleCreateJournal} className="flex gap-2">
+        <form onSubmit={handleCreateJournal} className="flex gap-2.5">
           <input
             type="text"
             required
             placeholder="Nama jurnal baru, misal: JESSI"
             value={newJournal}
             onChange={(e) => setNewJournal(e.target.value)}
-            className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
           />
           <button
             type="submit"
@@ -117,7 +117,7 @@ export default function AdminPanel({
             journals.map((j) => (
               <div
                 key={j.id}
-                className="p-3.5 flex items-center justify-between gap-2 text-sm hover:bg-slate-50 transition"
+                className="p-4 flex items-center justify-between gap-2 text-sm hover:bg-slate-50 transition"
               >
                 {editingJournalId === j.id ? (
                   <div className="flex-1 flex items-center gap-2">
@@ -125,7 +125,7 @@ export default function AdminPanel({
                       type="text"
                       value={editingJournalName}
                       onChange={(e) => setEditingJournalName(e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg"
+                      className="flex-1 px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white"
                     />
                     <button
                       type="button"
@@ -184,7 +184,7 @@ export default function AdminPanel({
       </div>
 
       {/* Panel Kanan: Manajemen Akun Tim */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-slate-800">
             <Users className="w-5 h-5 text-indigo-600" />
@@ -198,10 +198,10 @@ export default function AdminPanel({
         <form
           onSubmit={handleCreateEditor}
           autoComplete="off"
-          className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+          className="p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-4"
         >
           <div>
-            <label className="block text-xs font-semibold text-slate-600 mb-1">
+            <label className="block text-xs font-semibold text-slate-600 mb-1.5">
               Nama Lengkap Editor
             </label>
             <input
@@ -216,9 +216,9 @@ export default function AdminPanel({
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 Email Login
               </label>
               <input
@@ -234,7 +234,7 @@ export default function AdminPanel({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-slate-600 mb-1.5">
                 Password Awal
               </label>
               <div className="relative">
@@ -247,7 +247,7 @@ export default function AdminPanel({
                   placeholder="Min. 6 karakter"
                   value={editorPassword}
                   onChange={(e) => setEditorPassword(e.target.value)}
-                  className="w-full px-3 py-2 pr-9 text-sm border border-slate-300 rounded-lg bg-white"
+                  className="w-full px-3 py-2 pr-10 text-sm border border-slate-300 rounded-lg bg-white"
                 />
                 <button
                   type="button"
@@ -255,7 +255,7 @@ export default function AdminPanel({
                   title={
                     showPassword ? "Sembunyikan password" : "Lihat password"
                   }
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -293,7 +293,7 @@ export default function AdminPanel({
           {users.map((u) => (
             <div
               key={u.id}
-              className="p-3.5 flex items-center justify-between gap-3 text-sm hover:bg-slate-50 transition"
+              className="p-4 flex items-center justify-between gap-3 text-sm hover:bg-slate-50 transition"
             >
               <div>
                 <div className="font-semibold text-slate-800 flex items-center gap-2">
@@ -308,7 +308,9 @@ export default function AdminPanel({
                     {u.role === "admin" ? "Admin" : "Editor"}
                   </span>
                 </div>
-                <div className="text-xs text-slate-500 break-all">{u.email}</div>
+                <div className="text-xs text-slate-500 mt-1 break-all">
+                  {u.email}
+                </div>
               </div>
 
               {u.role !== "admin" && (
