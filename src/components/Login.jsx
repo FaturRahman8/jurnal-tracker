@@ -90,10 +90,6 @@ export default function Login() {
               : "Masuk"}
           </button>
         </form>
-
-        <p className="mt-5 text-xs text-center text-slate-400">
-          Akun Admin default: <b>admin</b> / <b>admin123</b>
-        </p>
       </div>
     </div>
   );
